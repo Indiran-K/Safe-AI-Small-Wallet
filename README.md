@@ -56,21 +56,3 @@ curl -X POST http://127.0.0.1:3000/accounts/1/deposits -H "Content-Type: applica
 The first successful request and its response are saved in the same SQLite transaction as the wallet change. Retrying the same method, path, and JSON content with the same key returns the original status and body, even after restart; object field order does not matter. The returned balances reflect the original response, not necessarily the latest balances. Reusing a key for a different request returns 409 `idempotency_key_conflict`. Keys are global across endpoints and must contain 1–128 visible ASCII characters with no spaces. Requests without a key are not protected from duplicate execution.
 
 Only successful operations are saved: errors do not reserve a key and can be retried. Keys currently have no expiry or cleanup, so the database grows as unique keys are used. The service has no user identities, so it cannot scope keys per customer.
-
-## Design and trade-offs
-
-The code follows a layered structure:
-
-- `server.js` creates the server and connects the components.
-- `src/routes/walletRoutes.js` maps HTTP methods and paths to controllers.
-- `src/controllers/walletController.js` reads requests and sends responses.
-- `src/services/walletService.js` contains the wallet rules and transactions.
-- `src/database.js` initializes SQLite; `src/http.js` and `src/errors.js` provide shared HTTP and error handling.
-
-SQLite persists balances and serializes writes. Deposits and transfers execute in write transactions; the transfer uses a conditional debit and rolls back if any step fails. The concurrent test sends competing HTTP requests to one server instance and checks the total; it does not benchmark throughput or prove behavior across multiple processes.
-
-There is no authentication or authorization. SQLite's synchronous API keeps this example small but blocks the Node event loop during database operations and is not intended here as a high-throughput design.
-
-**One improvement:** Add an immutable transaction ledger to audit and reconcile every balance change.
-
-The scope and API contract are in [SPEC.md](SPEC.md); [PLAN.md](PLAN.md) records the implementation steps.
